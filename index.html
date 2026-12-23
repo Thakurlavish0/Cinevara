@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cinevara — Fast, Ad-Free Android Media Player & Stremio Add-on Client</title>
+  <meta name="description" content="Download Cinevara for Android 9.0+. Lightweight ~15.7 MB native Kotlin, Jetpack Compose, and Media3 player with Stremio add-on support, progressive BitTorrent streaming, and offline downloads.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            obsidian: { 950: '#05070E', 900: '#090C16', 850: '#0F1322', 800: '#151B2E' },
+            crimson: { 300: '#C4B5FD', 400: '#A78BFA', 500: '#7C3AED', 600: '#6D28D9' },
+            amber: { 200: '#BAE6FD', 300: '#7DD3FC', 400: '#38BDF8', 500: '#0EA5E9' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-obsidian: #05070E;
+      --glass-bg: rgba(11, 15, 28, 0.76);
+      --glass-border: rgba(167, 139, 250, 0.14);
+      --glass-highlight: rgba(226, 232, 240, 0.14);
+      --accent-crimson: #7C3AED;
+      --accent-amber: #38BDF8;
+    }
+
+    html {
+      background-color: var(--bg-obsidian);
+    }
+
+    body {
+      background-color: transparent;
+      color: #F8FAFC;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Fallback & atmospheric obsidian cinema gradient behind WebGL canvas */
+    .cinema-backdrop {
+      background:
+        radial-gradient(65% 50% at 78% 20%, rgba(124, 58, 237, 0.20) 0%, rgba(99, 102, 241, 0.06) 46%, transparent 74%),
+        radial-gradient(52% 44% at 18% 16%, rgba(56, 189, 248, 0.13) 0%, transparent 70%),
+        radial-gradient(85% 65% at 50% 100%, rgba(15, 23, 42, 0.78) 0%, #05070E 78%);
+    }
+
+    .hero-readability-scrim {
+      background: radial-gradient(75% 65% at 32% 42%, rgba(5, 7, 14, 0.84) 0%, rgba(5, 7, 14, 0.56) 55%, rgba(5, 7, 14, 0.25) 100%);
+    }
+
+    @media (max-width: 767px) {
+      .hero-readability-scrim {
+        background: linear-gradient(180deg, rgba(5, 7, 14, 0.52) 0%, rgba(5, 7, 14, 0.82) 34%, rgba(5, 7, 14, 0.88) 72%, rgba(5, 7, 14, 0.94) 100%);
+      }
+    }
+
+    /* Black Liquid Glass control & surface treatment */
+    .liquid-glass {
+      background: linear-gradient(180deg, rgba(22, 22, 34, 0.76) 0%, rgba(10, 10, 16, 0.86) 100%);
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 20px 50px -20px rgba(0, 0, 0, 0.85);
+    }
+
+    .liquid-pill {
+      background: linear-gradient(180deg, rgba(26, 26, 40, 0.82) 0%, rgba(11, 11, 18, 0.9) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 24px -10px rgba(0, 0, 0, 0.8);
+      transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    }
+
+    .liquid-pill:hover {
+      border-color: rgba(167, 139, 250, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px -10px rgba(124, 58, 237, 0.35);
+    }
+
+    .btn-cinema-primary {
+      background: linear-gradient(135deg, #7C3AED 0%, #6366F1 55%, #0EA5E9 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        0 14px 34px -10px rgba(99, 102, 241, 0.62);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 180ms ease;
+    }
+
+    .btn-cinema-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 18px 40px -10px rgba(99, 102, 241, 0.78);
+    }
+
+    .btn-cinema-primary:active {
+      transform: translateY(0) scale(0.985);
+    }
+
+    /* 3D Perspective Stage & Specular Sheen */
+    .tilt-stage {
+      perspective: 1100px;
+      transform-style: preserve-3d;
+    }
+
+    .tilt-card {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+      will-change: transform;
+    }
+
+    .tilt-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgba(255, 255, 255, 0.14) 0%, transparent 58%);
+      transition: opacity 220ms ease;
+    }
+
+    .tilt-card:hover::after {
+      opacity: 1;
+    }
+
+    .feature-card {
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease, box-shadow 240ms ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(167, 139, 250, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 48px -24px rgba(99, 102, 241, 0.32);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom range slider for Media3 Player HUD */
+    input[type="range"].hud-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.14);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].hud-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #8B5CF6;
+      border: 2px solid #FFF;
+      cursor: pointer;
+    }
+    input[type="range"].hud-slider:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tilt-card, .feature-card, .btn-cinema-primary, .liquid-pill {
+        transition: none !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-crimson-500/30 selection:text-white">
+  <!-- Full-bleed WebGL 3D Cinema Backdrop -->
+  <div class="fixed inset-0 z-0 cinema-backdrop pointer-events-none" aria-hidden="true">
+    <canvas id="cinema-3d-canvas" class="w-full h-full block opacity-60 md:opacity-75 transition-opacity duration-500"></canvas>
+    <div class="absolute inset-0 hero-readability-scrim"></div>
+  </div>
+
+  <!-- Sticky Navigation -->
+  <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-[#06060A]/75 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="#top" class="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 rounded-lg">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-crimson-500 via-crimson-600 to-amber-500 p-[1px] shadow-lg shadow-crimson-500/25 flex items-center justify-center">
+          <span class="w-full h-full rounded-[11px] bg-[#0C0C14] flex items-center justify-center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="url(#cv-ring)" stroke-width="2"/>
+              <path d="M10 8.5L16 12L10 15.5V8.5Z" fill="#F8FAFC"/>
+              <defs>
+                <linearGradient id="cv-ring" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#8B5CF6"/>
+                  <stop offset="1" stop-color="#38BDF8"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+        </span>
+        <span class="font-bold tracking-tight text-lg text-white">Cinevara</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm text-slate-300" aria-label="Primary">
+        <a href="#preview" class="hover:text-white transition-colors">Preview</a>
+        <a href="#features" class="hover:text-white transition-colors">Features</a>
+        <a href="#install" class="hover:text-white transition-colors">Install</a>
+        <a href="#releases" class="hover:text-white transition-colors">Releases</a>
+      </nav>
+
+      <div class="hidden md:flex items-center gap-2.5">
+        <button id="toggle-3d-btn" type="button" class="liquid-pill px-3 py-1.5 rounded-full text-xs font-medium text-slate-200 flex items-center gap-1.5" aria-pressed="true" title="Toggle 3D WebGL stage and card tilt">
+          <span id="toggle-3d-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>3D FX: <strong id="toggle-3d-label" class="font-semibold text-white">On</strong></span>
+        </button>
+        <button id="open-host-modal-btn" type="button" class="liquid-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-200 hover:text-white">
+          Host on GitHub
+        </button>
+        <a data-download-link href="https://github.com/GamingPrince76/Cinevara/releases/download/V1.0.0/Cinevara-Android.apk" class="btn-cinema-primary px-4 py-2 rounded-full text-xs font-semibold text-white inline-flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download APK</span>
+        </a>
+      </div>
+
+      <button id="mobile-menu-btn" type="button" class="md:hidden liquid-pill p-2 rounded-xl text-slate-200" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-menu">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden border-t border-white/[0.08] bg-[#0A0A12]/95 backdrop-blur-xl px-4 py-4 space-y-3">
+      <div class="grid grid-cols-2 gap-2 text-sm">
+        <a href="#preview" class="mobile-nav-link px-3 py-2 rounded-xl bg-white/[0.04] text-slate-200 hover:text-white">Preview</a>
+        <a href="#features" class="mobile-nav-link px-3 py-2 rounded-xl bg-white/[0.04] text-slate-200 hover:text-white">Features</a>
+        <a href="#install" class="mobile-nav-link px-3 py-2 rounded-xl bg-white/[0.04] text-slate-200 hover:text-white">Install Guide</a>
+        <a href="#releases" class="mobile-nav-link px-3 py-2 rounded-xl bg-white/[0.04] text-slate-200 hover:text-white">Releases</a>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.07]">
+        <button id="mobile-toggle-3d-btn" type="button" class="liquid-pill px-3 py-2 rounded-xl text-xs font-medium text-slate-200 flex-1">
+          3D FX: <span id="mobile-3d-label" class="font-semibold text-white">On</span>
+        </button>
+        <button id="mobile-host-modal-btn" type="button" class="liquid-pill px-3 py-2 rounded-xl text-xs font-medium text-slate-200 flex-1">
+          Host on GitHub
+        </button>
+      </div>
+      <a data-download-link href="https://github.com/GamingPrince76/Cinevara/releases/download/V1.0.0/Cinevara-Android.apk" class="btn-cinema-primary w-full py-2.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span>Download <span data-asset-name>Cinevara-Android.apk</span></span>
+      </a>
+    </div>
+  </header>
+
+  <main id="top" class="relative z-10">
+    <!-- Hero Section -->
+    <section class="relative pt-14 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto grid lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+        <!-- Left Column: Copy & Download Actions -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex flex-wrap items-center gap-2 liquid-pill px-3.5 py-1.5 rounded-full text-xs text-slate-200">
+            <span id="release-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="font-semibold text-white tabular-nums" data-release-tag>V1.0.0</span>
+            <span class="text-slate-500">•</span>
+            <span class="tabular-nums text-slate-300" data-release-size>15.7 MB</span>
+            <span class="text-slate-500">•</span>
+            <span class="text-slate-300">Android 9.0+</span>
+            <span id="release-source-badge" class="ml-1 px-2 py-0.5 rounded-full bg-white/[0.07] text-[10px] font-medium text-slate-300">GitHub Release</span>
+          </div>
+
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.03em] leading-[1.06] text-white">
+            Native Android streaming, <span class="bg-gradient-to-r from-crimson-400 via-crimson-500 to-amber-400 bg-clip-text text-transparent">zero ads, 15.7 MB.</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+            Cinevara is a fast Kotlin, Jetpack Compose, and Media3 (ExoPlayer) client for Stremio add-ons. Stream progressive BitTorrent or direct HTTP/HLS/DASH sources on low-speed connections with no debrid required, or save titles for offline playback.
+          </p>
+
+          <!-- Primary Action Row -->
+          <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
+            <a data-download-link href="https://github.com/GamingPrince76/Cinevara/releases/download/V1.0.0/Cinevara-Android.apk" class="btn-cinema-primary px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold text-white inline-flex items-center justify-center gap-2.5">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Download APK (<span data-release-tag>V1.0.0</span>)</span>
+            </a>
+
+            <a href="https://github.com/GamingPrince76/Cinevara" target="_blank" rel="noopener noreferrer" class="liquid-pill px-5 py-3.5 rounded-2xl text-sm font-medium text-slate-100 inline-flex items-center justify-center gap-2">
+              <i data-lucide="github" class="w-4 h-4"></i>
+              <span>View on GitHub</span>
+            </a>
+
+            <button id="copy-apk-link-btn" type="button" class="liquid-pill px-4 py-3.5 rounded-2xl text-sm font-medium text-slate-300 hover:text-white inline-flex items-center justify-center gap-2">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>Copy Link</span>
+            </button>
+          </div>
+
+          <p class="text-xs text-slate-400">
+            Direct GitHub Release asset: <code class="text-slate-200 bg-white/[0.06] px-1.5 py-0.5 rounded" data-asset-name>Cinevara-Android.apk</code> • Updated <span class="tabular-nums" data-release-date>Dec 21, 2026</span>
+          </p>
+
+          <!-- Verified Metrics Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            <div class="liquid-glass rounded-2xl p-3.5">
+              <div class="text-xs text-slate-400">APK Size</div>
+              <div class="text-lg font-bold text-white tabular-nums mt-0.5" data-release-size>15.7 MB</div>
+            </div>
+            <div class="liquid-glass rounded-2xl p-3.5">
+              <div class="text-xs text-slate-400">Minimum OS</div>
+              <div class="text-lg font-bold text-white tabular-nums mt-0.5">Android 9.0</div>
+              <div class="text-[11px] text-slate-400">API 28+</div>
+            </div>
+            <div class="liquid-glass rounded-2xl p-3.5">
+              <div class="text-xs text-slate-400">GitHub Downloads</div>
+              <div class="text-lg font-bold text-white tabular-nums mt-0.5" data-release-downloads>18</div>
+              <div class="text-[11px] text-slate-400">Latest release</div>
+            </div>
+            <div class="liquid-glass rounded-2xl p-3.5">
+              <div class="text-xs text-slate-400">Engine</div>
+              <div class="text-lg font-bold text-white mt-0.5">Media3</div>
+              <div class="text-[11px] text-slate-400">Kotlin + Compose</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: 3D Tilting Interactive Hero Device Card -->
+        <div class="lg:col-span-5 tilt-stage">
+          <div id="hero-3d-card" class="tilt-card liquid-glass rounded-[28px] p-5 sm:p-6 border border-white/[0.12]">
+            <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-crimson-500"></span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Live GitHub Release</span>
+              </div>
+              <span class="text-xs font-medium text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full">No Debrid Needed</span>
+            </div>
+
+            <!-- Cinematic 3D Layered Architecture Visual -->
+            <div class="my-5 rounded-2xl bg-[#07070C] border border-white/[0.07] p-4 relative overflow-hidden">
+              <div class="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-crimson-500/20 blur-2xl pointer-events-none"></div>
+              <div class="absolute -bottom-10 -left-10 w-32 h-32 rounded-full bg-amber-500/15 blur-2xl pointer-events-none"></div>
+              <div class="relative space-y-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-wider text-crimson-400 font-semibold">Stremio Add-on Protocol</div>
+                    <div class="text-sm font-bold text-white mt-0.5">Progressive BitTorrent + Direct HTTP</div>
+                  </div>
+                  <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold tabular-nums">200 OK</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-xl bg-white/[0.04] border border-white/[0.06] py-2 px-1">
+                    <div class="text-xs font-bold text-white">5 Tabs</div>
+                    <div class="text-[10px] text-slate-400">Clean UI</div>
+                  </div>
+                  <div class="rounded-xl bg-white/[0.04] border border-white/[0.06] py-2 px-1">
+                    <div class="text-xs font-bold text-white">0.5x–2x</div>
+                    <div class="text-[10px] text-slate-400">Speed + PiP</div>
+                  </div>
+                  <div class="rounded-xl bg-white/[0.04] border border-white/[0.06] py-2 px-1">
+                    <div class="text-xs font-bold text-white">Offline</div>
+                    <div class="text-[10px] text-slate-400">HTTP & P2P</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 text-xs text-slate-300">
+              <div class="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
+                <span class="text-slate-400">Package</span>
+                <span class="font-medium text-white" data-asset-name>Cinevara-Android.apk</span>
+              </div>
+              <div class="flex items-center justify-between py-1.5 border-b border-white/[0.06]">
+                <span class="text-slate-400">External Players</span>
+                <span class="font-medium text-white">VLC, MX Player, Cast</span>
+              </div>
+              <div class="flex items-center justify-between py-1.5">
+                <span class="text-slate-400">Creator</span>
+                <span class="font-medium text-white">GamingPrince765</span>
+              </div>
+            </div>
+
+            <div class="mt-5 flex items-center gap-2">
+              <a href="#preview" class="flex-1 liquid-pill py-2.5 rounded-xl text-xs font-semibold text-center text-white">
+                Try Interactive UI
+              </a>
+              <a href="https://discord.gg/6TvXWvquqv" target="_blank" rel="noopener noreferrer" class="liquid-pill px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:text-white">
+                Discord
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Cinevara Preview Section -->
+    <section id="preview" class="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/[0.06]">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-crimson-400 mb-2">Interactive UI Demo</p>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Explore Cinevara before you install</h2>
+            <p class="text-sm text-slate-400 mt-1.5 max-w-2xl">
+              Test the 5-tab layout, Sources filters with provider diagnostics, and the Media3 landscape player HUD. Sample items below are interactive demonstrations.
+            </p>
+          </div>
+          <!-- Mode Switcher -->
+          <div class="inline-flex p-1 rounded-2xl liquid-glass self-start md:self-auto" role="tablist" aria-label="Preview modes">
+            <button type="button" data-preview-mode="tabs" role="tab" aria-selected="true" class="preview-mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-crimson-500 text-white">
+              5-Tab App UI
+            </button>
+            <button type="button" data-preview-mode="sources" role="tab" aria-selected="false" class="preview-mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all text-slate-300 hover:text-white">
+              Sources &amp; Filters
+            </button>
+            <button type="button" data-preview-mode="player" role="tab" aria-selected="false" class="preview-mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all text-slate-300 hover:text-white">
+              Media3 Player HUD
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D Perspective Preview Container -->
+        <div class="tilt-stage">
+          <div id="preview-3d-shell" class="tilt-card liquid-glass rounded-3xl p-4 sm:p-6 lg:p-8 border border-white/[0.11]">
+            <div id="preview-mount"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature Showcase -->
+    <section id="features" class="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/[0.06]">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-amber-400 mb-2">Built for Speed &amp; Low Data</p>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Everything inside the ~15.7 MB APK</h2>
+          </div>
+
+          <div class="flex flex-wrap gap-2" role="tablist" aria-label="Feature categories">
+            <button type="button" data-feature-cat="all" class="feature-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-crimson-500 text-white">All</button>
+            <button type="button" data-feature-cat="streaming" class="feature-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold liquid-pill text-slate-300">Streaming &amp; Add-ons</button>
+            <button type="button" data-feature-cat="player" class="feature-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold liquid-pill text-slate-300">Media3 Player</button>
+            <button type="button" data-feature-cat="discovery" class="feature-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold liquid-pill text-slate-300">Discovery &amp; Offline</button>
+          </div>
+        </div>
+
+        <div id="features-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+      </div>
+    </section>
+
+    <!-- Android Install Guide -->
+    <section id="install" class="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/[0.06]">
+      <div class="max-w-6xl mx-auto">
+        <div class="mb-10">
+          <p class="text-xs font-semibold uppercase tracking-widest text-crimson-400 mb-2">Quick Setup</p>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Install on Android 9.0+ in 3 steps</h2>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-5">
+          <div class="liquid-glass rounded-3xl p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-crimson-500/15 border border-crimson-500/30 text-crimson-400 font-bold text-sm flex items-center justify-center tabular-nums">01</div>
+            <h3 class="text-base font-bold text-white">Download the GitHub APK</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Tap <strong class="text-white">Download APK</strong> above to pull <code class="text-xs bg-white/[0.06] px-1.5 py-0.5 rounded text-slate-200" data-asset-name>Cinevara-Android.apk</code> directly from the official GitHub Releases page.
+            </p>
+          </div>
+
+          <div class="liquid-glass rounded-3xl p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-bold text-sm flex items-center justify-center tabular-nums">02</div>
+            <h3 class="text-base font-bold text-white">Allow Unknown Sources</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Open the downloaded APK on Android 9.0 (API 28) or higher. If prompted, enable <strong class="text-white">Install unknown apps</strong> for your browser or file manager.
+            </p>
+          </div>
+
+          <div class="liquid-glass rounded-3xl p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold text-sm flex items-center justify-center tabular-nums">03</div>
+            <h3 class="text-base font-bold text-white">Add Stremio Add-ons</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Launch Cinevara, connect your preferred Stremio-compatible HTTP add-on manifests (Cinemeta, Torrentio, MediaFusion, subtitles), and optionally enable Quick Play or Data Saver in <strong class="text-white">Me</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live GitHub Releases Section -->
+    <section id="releases" class="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/[0.06]">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-amber-400 mb-2">GitHub Releases Feed</p>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Latest Builds &amp; Changelog</h2>
+            <p class="text-sm text-slate-400 mt-1">Synced live with <code class="text-xs text-slate-300">GamingPrince76/Cinevara</code> so new releases appear automatically.</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button id="refresh-releases-btn" type="button" class="liquid-pill px-4 py-2 rounded-xl text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+            <a href="https://github.com/GamingPrince76/Cinevara/releases" target="_blank" rel="noopener noreferrer" class="liquid-pill px-4 py-2 rounded-xl text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5">
+              <span>All Releases</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+          </div>
+        </div>
+
+        <div id="releases-list" class="space-y-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="relative z-10 border-t border-white/[0.08] bg-[#050508]/95 py-12 px-4 sm:px-6">
+    <div class="max-w-6xl mx-auto space-y-8">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="space-y-1.5">
+          <div class="text-lg font-bold text-white">Cinevara</div>
+          <p class="text-sm text-slate-400">App created and maintained by <strong class="text-slate-200">GamingPrince765</strong>.</p>
+          <p class="text-sm text-slate-400">
+            Website created by
+            <a href="https://github.com/Thakurlavish0" target="_blank" rel="noopener noreferrer" class="font-semibold text-crimson-300 hover:text-amber-300 underline decoration-crimson-400/40 underline-offset-4 transition-colors">@Thakurlavish0</a>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="https://github.com/GamingPrince76/Cinevara" target="_blank" rel="noopener noreferrer" class="liquid-pill px-4 py-2 rounded-xl text-xs font-semibold text-slate-200 inline-flex items-center gap-2">
+            <i data-lucide="github" class="w-4 h-4"></i>
+            <span>GitHub Repo</span>
+          </a>
+          <a href="https://discord.gg/6TvXWvquqv" target="_blank" rel="noopener noreferrer" class="liquid-pill px-4 py-2 rounded-xl text-xs font-semibold text-slate-200 inline-flex items-center gap-2">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>Discord Server</span>
+          </a>
+          <a href="https://m.youtube.com/@GamingPrince765" target="_blank" rel="noopener noreferrer" class="liquid-pill px-4 py-2 rounded-xl text-xs font-semibold text-slate-200 inline-flex items-center gap-2">
+            <i data-lucide="youtube" class="w-4 h-4"></i>
+            <span>YouTube</span>
+          </a>
+          <button id="footer-host-modal-btn" type="button" class="liquid-pill px-4 py-2 rounded-xl text-xs font-semibold text-amber-300 inline-flex items-center gap-2">
+            <i data-lucide="globe" class="w-4 h-4"></i>
+            <span>GitHub Pages Guide</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-6 border-t border-white/[0.06] space-y-2 text-xs text-slate-400 leading-relaxed">
+        <p class="text-slate-300 font-medium">© 2026 GamingPrince765 • Cinevara. All Rights Reserved.</p>
+        <p>
+          Disclaimer: Cinevara is a media player and add-on client only. It does not host, upload, or distribute any media content. Users are solely responsible for the add-ons and content sources they choose to install and stream.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Host on GitHub Pages Modal -->
+  <div id="host-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="host-modal-title">
+    <div id="host-modal-panel" class="liquid-glass w-full max-w-lg rounded-3xl p-6 border border-white/[0.14] space-y-5 relative">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-amber-400">GitHub Pages Deployment</p>
+          <h3 id="host-modal-title" class="text-xl font-bold text-white mt-0.5">Publish this site in 60 seconds</h3>
+        </div>
+        <button id="close-host-modal-btn" type="button" class="liquid-pill p-2 rounded-xl text-slate-300 hover:text-white" aria-label="Close GitHub Pages modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <ol class="space-y-3 text-sm text-slate-300 list-decimal list-inside">
+        <li>Upload this single file as <code class="text-xs bg-white/[0.08] px-1.5 py-0.5 rounded text-white">index.html</code> to your GitHub repo under <strong class="text-white">@Thakurlavish0</strong> (or inside <code class="text-xs bg-white/[0.08] px-1.5 py-0.5 rounded text-white">/docs/index.html</code>). It automatically pulls APKs from <strong class="text-white">GamingPrince76/Cinevara</strong> Releases.</li>
+        <li>Open your repo <strong class="text-white">Settings → Pages</strong>, set Source to <strong class="text-white">Deploy from a branch</strong>, choose <code class="text-xs bg-white/[0.08] px-1.5 py-0.5 rounded text-white">main</code> and <code class="text-xs bg-white/[0.08] px-1.5 py-0.5 rounded text-white">/ (root)</code> (or <code class="text-xs bg-white/[0.08] px-1.5 py-0.5 rounded text-white">/docs</code>), then click <strong class="text-white">Save</strong>.</li>
+        <li>Your live website will appear at the URL below and automatically sync every new APK you publish in GitHub Releases.</li>
+      </ol>
+
+      <div class="rounded-2xl bg-[#07070C] border border-white/[0.08] p-3.5 flex items-center justify-between gap-3">
+        <code class="text-xs text-crimson-300 truncate">https://thakurlavish0.github.io/Cinevara/</code>
+        <button id="copy-pages-url-btn" type="button" class="liquid-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-white shrink-0">
+          Copy URL
+        </button>
+      </div>
+
+      <div class="flex justify-end">
+        <button id="done-host-modal-btn" type="button" class="btn-cinema-primary px-5 py-2 rounded-xl text-xs font-semibold text-white">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="liquid-glass px-4 py-2.5 rounded-2xl text-xs font-medium text-white border border-white/[0.15] flex items-center gap-2 shadow-2xl">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toast-text">Copied to clipboard</span>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. GITHUB RELEASES RESOLVER & FALLBACK ENGINE
+       ========================================================================= */
+    const REPO_SLUG = 'GamingPrince76/Cinevara';
+    const REPO_API_RELEASES = 'https://api.github.com/repos/' + REPO_SLUG + '/releases?per_page=5';
+
+    const FALLBACK_RELEASE = {
+      tag: 'V1.0.0',
+      name: 'Cinevara V1.0.0',
+      publishedAt: '2026-12-21T10:18:05Z',
+      publishedLabel: 'Dec 21, 2026',
+      notes: 'This is the initial release of the Cinevara Movies watching app. If you find any bug or want to suggest anything, join the Discord server and report there.',
+      releaseUrl: 'https://github.com/GamingPrince76/Cinevara/releases/tag/V1.0.0',
+      assetName: 'Cinevara-Android.apk',
+      downloadUrl: 'https://github.com/GamingPrince76/Cinevara/releases/download/V1.0.0/Cinevara-Android.apk',
+      sizeBytes: 16415573,
+      sizeLabel: '15.7 MB',
+      downloadCount: 18
+    };
+
+    function formatBytes(bytes) {
+      if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
+        return '~15.7 MB';
+      }
+      const mb = bytes / (1024 * 1024);
+      return mb.toFixed(1) + ' MB';
+    }
+
+    function formatReleaseDate(isoString) {
+      if (!isoString) return 'Dec 21, 2026';
+      const d = new Date(isoString);
+      if (Number.isNaN(d.getTime())) return 'Dec 21, 2026';
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    }
+
+    function selectApkAsset(assets) {
+      if (!Array.isArray(assets)) return null;
+      return assets.find((a) => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.apk')) || null;
+    }
+
+    function normalizeRelease(raw) {
+      if (!raw || typeof raw !== 'object') return { ...FALLBACK_RELEASE };
+      const apk = selectApkAsset(raw.assets);
+      const releaseUrl = raw.html_url || FALLBACK_RELEASE.releaseUrl;
+      const tag = raw.tag_name || FALLBACK_RELEASE.tag;
+      return {
+        tag,
+        name: (raw.name && raw.name.trim()) ? raw.name.trim() : ('Cinevara ' + tag),
+        publishedAt: raw.published_at || FALLBACK_RELEASE.publishedAt,
+        publishedLabel: formatReleaseDate(raw.published_at),
+        notes: (raw.body && raw.body.trim()) ? raw.body.trim() : 'Release published on GitHub.',
+        releaseUrl,
+        assetName: apk ? apk.name : 'View Release Assets',
+        downloadUrl: apk && apk.browser_download_url ? apk.browser_download_url : releaseUrl,
+        sizeBytes: apk && typeof apk.size === 'number' ? apk.size : 0,
+        sizeLabel: apk ? formatBytes(apk.size) : 'GitHub Release',
+        downloadCount: apk && typeof apk.download_count === 'number' ? apk.download_count : 0
+      };
+    }
+
+    async function fetchLatestRelease(fetchImpl) {
+      const fn = fetchImpl || window.fetch.bind(window);
+      try {
+        const res = await fn(REPO_API_RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!res || !res.ok) {
+          return { release: FALLBACK_RELEASE, releases: [FALLBACK_RELEASE], source: 'fallback' };
+        }
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          return { release: FALLBACK_RELEASE, releases: [FALLBACK_RELEASE], source: 'fallback' };
+        }
+        const normalized = data.map(normalizeRelease);
+        return { release: normalized[0], releases: normalized, source: 'live' };
+      } catch (_err) {
+        return { release: FALLBACK_RELEASE, releases: [FALLBACK_RELEASE], source: 'fallback' };
+      }
+    }
+
+    /* =========================================================================
+       2. INTERACTIVE CINEVARA PREVIEW STATE MACHINE
+       ========================================================================= */
+    const APP_TABS = ['Home', 'Movies', 'TV Shows', 'Search', 'Me'];
+    const PLAYBACK_SPEEDS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    const SLEEP_TIMERS = [0, 15, 30, 60, 90];
+
+    const SAMPLE_STREAMS = [
+      { id: 's1', provider: 'Torrentio', status: '200 OK', latencyMs: 142, quality: '1080p', qualityRank: 2, sizeGb: 1.4, peers: 184, hdr: false, multiAudio: true, type: 'BitTorrent' },
+      { id: 's2', provider: 'MediaFusion', status: '200 OK', latencyMs: 188, quality: '4K', qualityRank: 3, sizeGb: 4.8, peers: 92, hdr: true, multiAudio: true, type: 'BitTorrent' },
+      { id: 's3', provider: 'Torrentio', status: '200 OK', latencyMs: 142, quality: '720p', qualityRank: 1, sizeGb: 0.78, peers: 245, hdr: false, multiAudio: false, type: 'BitTorrent' },
+      { id: 's4', provider: 'Direct HTTP', status: '200 OK', latencyMs: 76, quality: '1080p', qualityRank: 2, sizeGb: 1.9, peers: 320, hdr: true, multiAudio: false, type: 'HLS' }
+    ];
+
+    const SAMPLE_CATALOG = [
+      { id: 'c1', title: 'Orbital Horizon', kind: 'Movies', year: 2026, rating: 8.6, genre: 'Sci-Fi', progress: '42:18 / 2:04:00' },
+      { id: 'c2', title: 'Midnight Signal', kind: 'TV Shows', year: 2025, rating: 8.9, genre: 'Thriller', progress: 'S01 E04 • 78%' },
+      { id: 'c3', title: 'Glass Harbor', kind: 'Movies', year: 2024, rating: 8.1, genre: 'Drama', progress: '18:05 / 1:52:00' },
+      { id: 'c4', title: 'Redline Courier', kind: 'TV Shows', year: 2026, rating: 8.4, genre: 'Action', progress: 'S02 E01 • Watched' }
+    ];
+
+    function createInitialPreviewState() {
+      return {
+        mode: 'tabs',
+        activeTab: 'Home',
+        searchQuery: '',
+        catalogSort: 'Popular',
+        continueItems: [SAMPLE_CATALOG[0], SAMPLE_CATALOG[1]],
+        selectedContinueId: null,
+        prefs: { quickPlay: true, dataSaver: true, cacheMb: 42 },
+        sources: {
+          sortBy: 'smallest',
+          max2gb: false,
+          hdrOnly: false,
+          multiAudio: false,
+          downloadingId: null
+        },
+        player: {
+          positionSec: 1840,
+          durationSec: 3600,
+          brightness: 75,
+          volume: 80,
+          speed: 1.0,
+          subSyncSec: 0,
+          sleepTimerMin: 0,
+          zoomMode: 'Fit',
+          locked: false,
+          upNextVisible: false
+        }
+      };
+    }
+
+    function clampNum(val, min, max) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return min;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function normalizeZero(n) {
+      return Object.is(n, -0) || Math.abs(n) < 1e-9 ? 0 : n;
+    }
+
+    function formatSyncOffset(sec) {
+      const clean = normalizeZero(Math.round(clampNum(sec, -5, 5) * 10) / 10);
+      if (clean === 0) return '0.0s';
+      return (clean > 0 ? '+' : '') + clean.toFixed(1) + 's';
+    }
+
+    function formatTimecode(sec) {
+      const s = Math.floor(clampNum(sec, 0, 35999));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function getVisibleStreams(state) {
+      let rows = SAMPLE_STREAMS.filter((row) => {
+        if (state.sources.max2gb && row.sizeGb > 2.0) return false;
+        if (state.sources.hdrOnly && !row.hdr) return false;
+        if (state.sources.multiAudio && !row.multiAudio) return false;
+        return true;
+      });
+      if (state.sources.sortBy === 'smallest') {
+        rows = [...rows].sort((a, b) => a.sizeGb - b.sizeGb);
+      } else if (state.sources.sortBy === 'quality') {
+        rows = [...rows].sort((a, b) => b.qualityRank - a.qualityRank || a.sizeGb - b.sizeGb);
+      } else if (state.sources.sortBy === 'peers') {
+        rows = [...rows].sort((a, b) => b.peers - a.peers);
+      }
+      return rows;
+    }
+
+    function updatePlayerControl(state, action) {
+      const p = { ...state.player };
+      if (action.type === 'toggleLock') {
+        p.locked = !p.locked;
+        return { ...state, player: p };
+      }
+      if (p.locked) return state;
+
+      if (action.type === 'skip') {
+        p.positionSec = clampNum(p.positionSec + (action.value || 0), 0, p.durationSec);
+        p.upNextVisible = (p.durationSec - p.positionSec) <= 30;
+      } else if (action.type === 'brightness') {
+        p.brightness = Math.round(clampNum(action.value, 0, 100));
+      } else if (action.type === 'volume') {
+        p.volume = Math.round(clampNum(action.value, 0, 100));
+      } else if (action.type === 'speed') {
+        p.speed = PLAYBACK_SPEEDS.includes(action.value) ? action.value : 1.0;
+      } else if (action.type === 'subSync') {
+        const next = Math.round(clampNum(p.subSyncSec + (action.value || 0), -5, 5) * 10) / 10;
+        p.subSyncSec = normalizeZero(next);
+      } else if (action.type === 'sleepTimer') {
+        p.sleepTimerMin = SLEEP_TIMERS.includes(action.value) ? action.value : 0;
+      } else if (action.type === 'toggleZoom') {
+        p.zoomMode = p.zoomMode === 'Fit' ? 'Zoom' : 'Fit';
+      } else if (action.type === 'toggleUpNext') {
+        p.upNextVisible = !p.upNextVisible;
+        if (p.upNextVisible) p.positionSec = p.durationSec - 22;
+      }
+      return { ...state, player: p };
+    }
+
+    /* =========================================================================
+       3. THREE.JS 3D CINEMA STAGE & CSS 3D TILT CONTROLLER
+       ========================================================================= */
+    function get3DSceneBudget(width, dpr, reducedMotion) {
+      if (reducedMotion) {
+        return { enabled: false, pixelRatio: 1, particleCount: 0, frameCount: 0 };
+      }
+      const isMobile = width < 768;
+      return {
+        enabled: true,
+        pixelRatio: Math.min(Math.max(1, dpr || 1), 2),
+        particleCount: isMobile ? 75 : 160,
+        frameCount: isMobile ? 5 : 8
+      };
+    }
+
+    function computeTiltTransform(nx, ny, maxDeg = 9) {
+      const cx = clampNum(nx, -1, 1);
+      const cy = clampNum(ny, -1, 1);
+      const rotateY = Number((cx * maxDeg).toFixed(2));
+      const rotateX = Number((-cy * maxDeg).toFixed(2));
+      const glareX = Math.round(((cx + 1) / 2) * 100);
+      const glareY = Math.round(((cy + 1) / 2) * 100);
+      return {
+        rotateX,
+        rotateY,
+        glareX,
+        glareY,
+        cssTransform: 'perspective(1100px) rotateX(' + rotateX.toFixed(2) + 'deg) rotateY(' + rotateY.toFixed(2) + 'deg)'
+      };
+    }
+
+    function initCinema3D(canvas, env = {}) {
+      const T = env.THREE !== undefined ? env.THREE : (typeof window !== 'undefined' ? window.THREE : undefined);
+      const reducedMotion = env.reducedMotion !== undefined
+        ? env.reducedMotion
+        : (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+      const budget = get3DSceneBudget(
+        typeof window !== 'undefined' ? window.innerWidth : 1280,
+        typeof window !== 'undefined' ? window.devicePixelRatio : 1,
+        reducedMotion
+      );
+
+      if (!canvas || !T || !budget.enabled) {
+        return { active: false, mode: 'fallback', setEnabled() {}, dispose() {} };
+      }
+
+      let renderer;
+      try {
+        renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      } catch (_err) {
+        return { active: false, mode: 'fallback', setEnabled() {}, dispose() {} };
+      }
+
+      renderer.setPixelRatio(budget.pixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+      const scene = new T.Scene();
+      const camera = new T.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0.2, 8.8);
+
+      // Aesthetic Midnight Cinema Lighting: Soft Violet Key, Deep Indigo Fill, Arctic Cyan Rim
+      scene.add(new T.AmbientLight(0x2d3258, 1.6));
+      const crimsonLight = new T.PointLight(0x7c3aed, 4.4, 30);
+      crimsonLight.position.set(5.0, 3.2, 6.2);
+      scene.add(crimsonLight);
+
+      const amberLight = new T.PointLight(0x38bdf8, 3.2, 26);
+      amberLight.position.set(-4.8, -2.4, 5.0);
+      scene.add(amberLight);
+
+      const rimLight = new T.DirectionalLight(0x94a3b8, 1.1);
+      rimLight.position.set(0, 5, 6);
+      scene.add(rimLight);
+
+      const rig = new T.Group();
+      rig.position.set(2.5, 0.25, -1.3);
+      scene.add(rig);
+
+      // Smoked Titanium & Frosted Violet Aperture Rings + Obsidian Lens Core
+      const outerRingGeo = new T.TorusGeometry(2.5, 0.068, 24, 112);
+      const outerRingMat = new T.MeshStandardMaterial({
+        color: 0x1e223b,
+        metalness: 0.88,
+        roughness: 0.24,
+        emissive: 0x3b1d7a,
+        emissiveIntensity: 0.65,
+        transparent: true,
+        opacity: 0.82
+      });
+      const outerRing = new T.Mesh(outerRingGeo, outerRingMat);
+      outerRing.rotation.x = 0.28;
+      rig.add(outerRing);
+
+      const innerRingGeo = new T.TorusGeometry(1.85, 0.028, 18, 96);
+      const innerRingMat = new T.MeshStandardMaterial({
+        color: 0x8b5cf6,
+        metalness: 0.55,
+        roughness: 0.22,
+        emissive: 0x6d28d9,
+        emissiveIntensity: 0.72,
+        transparent: true,
+        opacity: 0.72
+      });
+      const innerRing = new T.Mesh(innerRingGeo, innerRingMat);
+      innerRing.rotation.x = 0.62;
+      rig.add(innerRing);
+
+      const amberRingGeo = new T.TorusGeometry(1.3, 0.02, 16, 80);
+      const amberRingMat = new T.MeshStandardMaterial({
+        color: 0x38bdf8,
+        metalness: 0.6,
+        roughness: 0.25,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.68,
+        transparent: true,
+        opacity: 0.65
+      });
+      const amberRing = new T.Mesh(amberRingGeo, amberRingMat);
+      amberRing.rotation.y = 0.72;
+      rig.add(amberRing);
+
+      const coreGeo = new T.IcosahedronGeometry(0.68, 1);
+      const coreMesh = new T.Mesh(
+        coreGeo,
+        new T.MeshStandardMaterial({ color: 0x0f1328, metalness: 0.9, roughness: 0.18, emissive: 0x24124d, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 })
+      );
+      const coreWire = new T.LineSegments(
+        new T.EdgesGeometry(coreGeo),
+        new T.LineBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.38 })
+      );
+      coreMesh.add(coreWire);
+      rig.add(coreMesh);
+
+      // Floating Smoked-Glass Widescreen Cinema Frames
+      const frames = [];
+      const frameGeo = new T.BoxGeometry(1.65, 0.92, 0.04);
+      const edgeGeo = new T.EdgesGeometry(frameGeo);
+      for (let i = 0; i < budget.frameCount; i++) {
+        const angle = (i / budget.frameCount) * Math.PI * 2;
+        const radius = 3.25 + (i % 3) * 0.7;
+        const group = new T.Group();
+        const paneMat = new T.MeshStandardMaterial({
+          color: 0x11162b,
+          metalness: 0.7,
+          roughness: 0.2,
+          transparent: true,
+          opacity: 0.42
+        });
+        const pane = new T.Mesh(frameGeo, paneMat);
+        const rimColor = i % 2 === 0 ? 0x818cf8 : 0x38bdf8;
+        const edges = new T.LineSegments(edgeGeo, new T.LineBasicMaterial({ color: rimColor, transparent: true, opacity: 0.42 }));
+        group.add(pane);
+        group.add(edges);
+        group.position.set(
+          Math.cos(angle) * radius,
+          Math.sin(angle * 1.3) * 1.75,
+          -1.6 - (i % 3) * 0.95
+        );
+        group.userData = { baseY: group.position.y, phase: i * 0.85, speed: 0.3 + (i % 3) * 0.1 };
+        rig.add(group);
+        frames.push(group);
+      }
+
+      // Soft Atmospheric Dust Motes
+      const positions = new Float32Array(budget.particleCount * 3);
+      for (let i = 0; i < budget.particleCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 16;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 9;
+      }
+      const dustGeo = new T.BufferGeometry();
+      dustGeo.setAttribute('position', new T.BufferAttribute(positions, 3));
+      const dustMat = new T.PointsMaterial({
+        color: 0xc7d2fe,
+        size: 0.048,
+        transparent: true,
+        opacity: 0.42
+      });
+      const dust = new T.Points(dustGeo, dustMat);
+      scene.add(dust);
+
+      let enabled = true;
+      let rafId = null;
+      let targetX = 0;
+      let targetY = 0;
+      const clock = new T.Clock();
+
+      function onPointerMove(e) {
+        if (!enabled) return;
+        targetX = (e.clientX / window.innerWidth - 0.5) * 1.1;
+        targetY = (e.clientY / window.innerHeight - 0.5) * 0.7;
+      }
+
+      function onResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        if (w < 768) {
+          rig.position.set(1.4, 2.0, -3.4);
+          rig.scale.setScalar(0.76);
+        } else if (w < 1024) {
+          rig.position.set(1.6, 0.8, -2.2);
+          rig.scale.setScalar(0.88);
+        } else {
+          rig.position.set(2.5, 0.25, -1.3);
+          rig.scale.setScalar(1.0);
+        }
+      }
+
+      function tick() {
+        if (!enabled || document.hidden) {
+          rafId = null;
+          return;
+        }
+        const t = clock.getElapsedTime();
+        outerRing.rotation.z = t * 0.12;
+        outerRing.rotation.x = Math.sin(t * 0.25) * 0.18;
+        innerRing.rotation.y = -t * 0.22;
+        amberRing.rotation.x = t * 0.28;
+        coreMesh.rotation.y = t * 0.35;
+        coreMesh.rotation.x = t * 0.18;
+
+        for (const f of frames) {
+          f.position.y = f.userData.baseY + Math.sin(t * f.userData.speed + f.userData.phase) * 0.22;
+          f.rotation.y = Math.sin(t * 0.25 + f.userData.phase) * 0.32;
+          f.rotation.x = Math.cos(t * 0.2 + f.userData.phase) * 0.12;
+        }
+
+        dust.rotation.y = t * 0.025;
+        camera.position.x += (targetX - camera.position.x) * 0.04;
+        camera.position.y += (-targetY + 0.2 - camera.position.y) * 0.04;
+        camera.lookAt(0.4, 0, -1.2);
+
+        renderer.render(scene, camera);
+        rafId = window.requestAnimationFrame(tick);
+      }
+
+      function onVisibilityChange() {
+        if (document.hidden && rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        } else if (!document.hidden && enabled && rafId === null) {
+          clock.getDelta();
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+
+      function onContextLost(e) {
+        e.preventDefault();
+        enabled = false;
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        canvas.style.opacity = '0';
+      }
+
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('resize', onResize);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      canvas.addEventListener('webglcontextlost', onContextLost, false);
+
+      onResize();
+      rafId = window.requestAnimationFrame(tick);
+
+      return {
+        active: true,
+        mode: 'webgl',
+        setEnabled(on) {
+          enabled = Boolean(on);
+          canvas.style.opacity = enabled ? '' : '0';
+          if (enabled && rafId === null && !document.hidden) {
+            clock.getDelta();
+            rafId = window.requestAnimationFrame(tick);
+          } else if (!enabled && rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        },
+        dispose() {
+          enabled = false;
+          if (rafId !== null) window.cancelAnimationFrame(rafId);
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('resize', onResize);
+          document.removeEventListener('visibilitychange', onVisibilityChange);
+          canvas.removeEventListener('webglcontextlost', onContextLost);
+          renderer.dispose();
+        }
+      };
+    }
+
+    /* =========================================================================
+       4. CLIPBOARD UTILITY WITH EXEC-COMMAND FALLBACK
+       ========================================================================= */
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_err) {
+        // Fall through to execCommand fallback
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    /* =========================================================================
+       5. FEATURE INVENTORY (GROUNDED IN README.MD)
+       ========================================================================= */
+    const FEATURES = [
+      { cat: 'streaming', icon: 'puzzle', title: 'Full Stremio Add-on Protocol', desc: 'Works with Stremio-compatible HTTP add-on manifests including Cinemeta, Torrentio, MediaFusion, and subtitle add-ons.' },
+      { cat: 'streaming', icon: 'activity', title: 'Per-Provider Diagnostics', desc: 'Inspect HTTP status, latency, redirect info, stream count, and exact error classifications while resolving sources.' },
+      { cat: 'streaming', icon: 'sliders-horizontal', title: 'Compact Sources & Quick Play', desc: 'Filter by Quality, Max File Size, Type, HDR/DV, or Multi-Audio, sort by Smallest/Best/Peers, or auto-play the smallest healthy stream.' },
+      { cat: 'streaming', icon: 'external-link', title: 'External Player Handoff', desc: 'Hand off any source or active stream directly to VLC, MX Player, or another installed Android video player.' },
+      { cat: 'player', icon: 'hand', title: 'Media3 Gesture Controls & HUD', desc: 'Vertical swipes for brightness (left) and volume (right), double-tap ±10s skip, and pinch-to-zoom between Fit and Zoom.' },
+      { cat: 'player', icon: 'subtitles', title: 'Subtitles & ±0.5s Sync Offset', desc: 'Fetch online subtitles from installed Stremio subtitle add-ons and fine-tune timing with ±0.5s sync steps.' },
+      { cat: 'player', icon: 'lock', title: 'Screen Lock, Sleep Timer & Up Next', desc: 'Lock touch controls against accidental taps, set a 15–90 min sleep timer, and get an automatic 30s Up Next episode card.' },
+      { cat: 'player', icon: 'cast', title: '0.5x–2.0x Speed, PiP & Cast', desc: 'Variable playback speed, Picture-in-Picture multitasking, and Google Cast support for direct HTTP/HLS/DASH streams.' },
+      { cat: 'discovery', icon: 'layout-grid', title: 'Clean 5-Tab Interface', desc: 'Navigate Home, Movies, TV Shows, Search, and Me with top-left Filter & Sort sheets plus inline catalog search.' },
+      { cat: 'discovery', icon: 'play-circle', title: 'Smart Continue Watching & Episodes', desc: 'Deduplicated per title with Continue, Pick New, or Remove prompts, watched checkmarks, partial progress, and one-tap trailers.' },
+      { cat: 'discovery', icon: 'download-cloud', title: 'Offline HTTP & Torrent Downloads', desc: 'Download movies and episodes right from Sources with live downloaded/total size, speed, pause/resume, and one-tap cancel.' },
+      { cat: 'discovery', icon: 'database', title: 'Data Saver, Cache & JSON Backup', desc: 'Lighter posters and smaller streams in Data Saver mode, one-tap Stream Cache cleaner, and JSON Backup & Restore.' }
+    ];
+
+    /* =========================================================================
+       6. APP CONTROLLER & DOM RENDERING
+       ========================================================================= */
+    const appState = {
+      release: FALLBACK_RELEASE,
+      releases: [FALLBACK_RELEASE],
+      releaseSource: 'fallback',
+      preview: createInitialPreviewState(),
+      featureCategory: 'all',
+      fx3dEnabled: true
+    };
+
+    let cinema3D = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toast-text');
+      if (!el || !txt) return;
+      txt.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function applyReleaseToDOM() {
+      const rel = appState.release;
+      document.querySelectorAll('[data-download-link]').forEach((a) => {
+        a.setAttribute('href', rel.downloadUrl);
+      });
+      document.querySelectorAll('[data-release-tag]').forEach((el) => {
+        el.textContent = rel.tag;
+      });
+      document.querySelectorAll('[data-release-size]').forEach((el) => {
+        el.textContent = rel.sizeLabel;
+      });
+      document.querySelectorAll('[data-release-date]').forEach((el) => {
+        el.textContent = rel.publishedLabel;
+      });
+      document.querySelectorAll('[data-asset-name]').forEach((el) => {
+        el.textContent = rel.assetName;
+      });
+      document.querySelectorAll('[data-release-downloads]').forEach((el) => {
+        el.textContent = String(rel.downloadCount);
+      });
+
+      const dot = document.getElementById('release-status-dot');
+      const badge = document.getElementById('release-source-badge');
+      if (dot && badge) {
+        if (appState.releaseSource === 'live') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          badge.textContent = 'Live from GitHub';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          badge.textContent = 'Verified V1.0.0';
+        }
+      }
+
+      renderReleasesList();
+    }
+
+    function renderReleasesList() {
+      const mount = document.getElementById('releases-list');
+      if (!mount) return;
+      mount.innerHTML = appState.releases.map((rel, idx) => `
+        <article class="liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div class="space-y-2 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-crimson-500/20 text-crimson-300 border border-crimson-500/30 tabular-nums">${escapeHtml(rel.tag)}</span>
+              ${idx === 0 ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Latest</span>' : ''}
+              <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(rel.publishedLabel)}</span>
+              <span class="text-xs text-slate-500">•</span>
+              <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(rel.sizeLabel)}</span>
+              <span class="text-xs text-slate-500">•</span>
+              <span class="text-xs text-slate-400 tabular-nums">${rel.downloadCount} downloads</span>
+            </div>
+            <h3 class="text-base font-bold text-white">${escapeHtml(rel.name)}</h3>
+            <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-line">${escapeHtml(rel.notes)}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a href="${escapeHtml(rel.downloadUrl)}" class="btn-cinema-primary px-4 py-2.5 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-2">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>${escapeHtml(rel.assetName)}</span>
+            </a>
+            <a href="${escapeHtml(rel.releaseUrl)}" target="_blank" rel="noopener noreferrer" class="liquid-pill px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:text-white">
+              Release Notes
+            </a>
+          </div>
+        </article>
+      `).join('');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderFeatures() {
+      const grid = document.getElementById('features-grid');
+      if (!grid) return;
+      const items = appState.featureCategory === 'all'
+        ? FEATURES
+        : FEATURES.filter((f) => f.cat === appState.featureCategory);
+
+      grid.innerHTML = items.map((f) => `
+        <div class="feature-card liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-crimson-400">
+            <i data-lucide="${f.icon}" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-base font-bold text-white">${escapeHtml(f.title)}</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(f.desc)}</p>
+        </div>
+      `).join('');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderPreview() {
+      const mount = document.getElementById('preview-mount');
+      if (!mount) return;
+      const st = appState.preview;
+
+      document.querySelectorAll('.preview-mode-btn').forEach((btn) => {
+        const active = btn.dataset.previewMode === st.mode;
+        btn.setAttribute('aria-selected', String(active));
+        btn.className = active
+          ? 'preview-mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-crimson-500 text-white'
+          : 'preview-mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all text-slate-300 hover:text-white';
+      });
+
+      if (st.mode === 'tabs') {
+        mount.innerHTML = renderTabsMode(st);
+      } else if (st.mode === 'sources') {
+        mount.innerHTML = renderSourcesMode(st);
+      } else {
+        mount.innerHTML = renderPlayerMode(st);
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderTabsMode(st) {
+      let bodyHtml = '';
+      if (st.activeTab === 'Home') {
+        const cards = st.continueItems.length
+          ? st.continueItems.map((item) => `
+              <div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-semibold text-white">${escapeHtml(item.title)}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(item.kind)} • ${escapeHtml(item.progress)}</div>
+                  </div>
+                  <span class="text-[11px] font-semibold text-amber-400 tabular-nums">★ ${item.rating}</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" data-action="continue-resume" data-id="${item.id}" class="px-2.5 py-1 rounded-lg bg-crimson-500 text-white text-[11px] font-semibold">Continue</button>
+                  <button type="button" data-action="continue-pick" class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-slate-200 text-[11px] font-medium hover:bg-white/[0.14]">Pick New</button>
+                  <button type="button" data-action="continue-remove" data-id="${item.id}" class="px-2.5 py-1 rounded-lg bg-white/[0.05] text-slate-400 text-[11px] hover:text-crimson-300">Remove</button>
+                </div>
+              </div>
+            `).join('')
+          : `<div class="rounded-2xl bg-white/[0.03] border border-dashed border-white/[0.1] p-6 text-center text-xs text-slate-400">
+               Continue Watching cleared. <button type="button" data-action="continue-restore" class="text-crimson-400 underline ml-1">Restore sample items</button>
+             </div>`;
+
+        bodyHtml = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-white">Smart Continue Watching</h4>
+              <span class="text-[11px] text-slate-400">Deduplicated per title</span>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3">${cards}</div>
+          </div>
+        `;
+      } else if (st.activeTab === 'Movies' || st.activeTab === 'TV Shows') {
+        const list = SAMPLE_CATALOG.filter((c) => c.kind === st.activeTab);
+        const sorts = ['Popular', 'New → Old', 'Top Rated', 'A → Z'];
+        const sorted = [...list].sort((a, b) => {
+          if (st.catalogSort === 'New → Old') return b.year - a.year;
+          if (st.catalogSort === 'Top Rated') return b.rating - a.rating;
+          if (st.catalogSort === 'A → Z') return a.title.localeCompare(b.title);
+          return 0;
+        });
+        bodyHtml = `
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-sm font-bold text-white">${escapeHtml(st.activeTab)} Filter &amp; Sort</h4>
+              <div class="flex flex-wrap gap-1.5">
+                ${sorts.map((s) => `
+                  <button type="button" data-action="catalog-sort" data-value="${escapeHtml(s)}" class="px-2.5 py-1 rounded-full text-[11px] font-medium ${st.catalogSort === s ? 'bg-crimson-500 text-white' : 'bg-white/[0.06] text-slate-300'}">${escapeHtml(s)}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3">
+              ${sorted.map((item) => `
+                <div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-sm font-semibold text-white">${escapeHtml(item.title)}</div>
+                    <div class="text-xs text-slate-400">${item.year} • ${escapeHtml(item.genre)} • ★ ${item.rating}</div>
+                  </div>
+                  <button type="button" data-action="continue-pick" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-crimson-500 text-white text-xs font-semibold transition-colors">Sources</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (st.activeTab === 'Search') {
+        const q = st.searchQuery.trim().toLowerCase();
+        const matches = SAMPLE_CATALOG.filter((c) => !q || c.title.toLowerCase().includes(q) || c.genre.toLowerCase().includes(q));
+        bodyHtml = `
+          <div class="space-y-3">
+            <input id="preview-search-input" type="search" value="${escapeHtml(st.searchQuery)}" placeholder="Search sample movies or TV shows (e.g. Sci-Fi, Signal)..." class="w-full rounded-xl bg-[#07070C] border border-white/[0.12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-crimson-500">
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              ${matches.map((m) => `
+                <div class="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3 flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-semibold text-white">${escapeHtml(m.title)}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(m.kind)} • ${escapeHtml(m.genre)}</div>
+                  </div>
+                  <button type="button" data-action="continue-pick" class="text-xs font-semibold text-crimson-400 hover:text-crimson-300">Open</button>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 col-span-2 py-4 text-center">No sample titles matched that query.</p>'}
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="grid sm:grid-cols-2 gap-3">
+            <button type="button" data-action="toggle-pref" data-key="quickPlay" class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3.5 text-left flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold text-white">Quick Play Mode</div>
+                <div class="text-xs text-slate-400">Auto-picks smallest healthy source</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.prefs.quickPlay ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/[0.08] text-slate-400'}">${st.prefs.quickPlay ? 'ON' : 'OFF'}</span>
+            </button>
+            <button type="button" data-action="toggle-pref" data-key="dataSaver" class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3.5 text-left flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold text-white">Data Saver</div>
+                <div class="text-xs text-slate-400">Lighter posters &amp; smaller streams</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.prefs.dataSaver ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/[0.08] text-slate-400'}">${st.prefs.dataSaver ? 'ON' : 'OFF'}</span>
+            </button>
+            <button type="button" data-action="clear-cache" class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3.5 text-left flex items-center justify-between hover:border-crimson-500/40">
+              <div>
+                <div class="text-sm font-semibold text-white">Stream Cache Cleaner</div>
+                <div class="text-xs text-slate-400 tabular-nums">${st.prefs.cacheMb} MB cached</div>
+              </div>
+              <span class="text-xs font-semibold text-crimson-400">Clear</span>
+            </button>
+            <button type="button" data-action="json-backup" class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3.5 text-left flex items-center justify-between hover:border-amber-500/40">
+              <div>
+                <div class="text-sm font-semibold text-white">JSON Backup &amp; Restore</div>
+                <div class="text-xs text-slate-400">Add-ons, Watchlist &amp; History</div>
+              </div>
+              <span class="text-xs font-semibold text-amber-400">Export</span>
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-white">Cinevara</span>
+              <span class="text-xs text-slate-400">• ${escapeHtml(st.activeTab)} Tab</span>
+            </div>
+            <span class="text-[11px] text-slate-400">Android Jetpack Compose UI Preview</span>
+          </div>
+          <div class="min-h-[190px]">${bodyHtml}</div>
+          <div class="grid grid-cols-5 gap-1.5 p-1.5 rounded-2xl bg-[#07070C] border border-white/[0.08]">
+            ${APP_TABS.map((tab) => `
+              <button type="button" data-action="select-tab" data-tab="${escapeHtml(tab)}" class="py-2 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors ${st.activeTab === tab ? 'bg-crimson-500 text-white' : 'text-slate-400 hover:text-white'}">
+                ${escapeHtml(tab)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSourcesMode(st) {
+      const rows = getVisibleStreams(st);
+      const sortPills = [
+        { id: 'smallest', label: 'Smallest' },
+        { id: 'quality', label: 'Best Quality' },
+        { id: 'peers', label: 'Most Peers' }
+      ];
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs text-slate-400 mr-1">Sort:</span>
+              ${sortPills.map((p) => `
+                <button type="button" data-action="sources-sort" data-value="${p.id}" class="px-3 py-1 rounded-full text-xs font-semibold ${st.sources.sortBy === p.id ? 'bg-crimson-500 text-white' : 'bg-white/[0.06] text-slate-300 hover:text-white'}">${p.label}</button>
+              `).join('')}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs text-slate-400 mr-1">Filter:</span>
+              <button type="button" data-action="sources-filter" data-key="max2gb" class="px-2.5 py-1 rounded-full text-xs font-medium ${st.sources.max2gb ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-white/[0.06] text-slate-300'}">≤ 2 GB</button>
+              <button type="button" data-action="sources-filter" data-key="hdrOnly" class="px-2.5 py-1 rounded-full text-xs font-medium ${st.sources.hdrOnly ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-white/[0.06] text-slate-300'}">HDR / DV</button>
+              <button type="button" data-action="sources-filter" data-key="multiAudio" class="px-2.5 py-1 rounded-full text-xs font-medium ${st.sources.multiAudio ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-white/[0.06] text-slate-300'}">Multi-Audio</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${rows.map((r) => `
+              <div class="rounded-2xl bg-[#08080F] border border-white/[0.08] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white/[0.09] text-white">${escapeHtml(r.quality)}</span>
+                    <span class="text-sm font-semibold text-white">${escapeHtml(r.provider)}</span>
+                    <span class="text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full tabular-nums">${escapeHtml(r.status)} • ${r.latencyMs}ms</span>
+                    ${r.hdr ? '<span class="text-[10px] font-bold text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">HDR/DV</span>' : ''}
+                    ${r.multiAudio ? '<span class="text-[10px] font-bold text-sky-300 bg-sky-500/15 px-1.5 py-0.5 rounded">Multi-Audio</span>' : ''}
+                  </div>
+                  <div class="text-xs text-slate-400 tabular-nums">${r.sizeGb.toFixed(2)} GB • ${r.peers} peers • ${escapeHtml(r.type)}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-action="play-in-hud" class="px-3 py-1.5 rounded-xl bg-crimson-500 hover:bg-crimson-400 text-white text-xs font-semibold">Play</button>
+                  <button type="button" data-action="toggle-dl" data-id="${r.id}" class="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 text-xs font-medium">
+                    ${st.sources.downloadingId === r.id ? '× Cancel DL' : 'Download'}
+                  </button>
+                  <button type="button" data-action="external-handoff" class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] text-slate-300 hover:text-white text-xs">VLC / MX</button>
+                </div>
+              </div>
+            `).join('') || '<div class="rounded-2xl bg-white/[0.03] p-6 text-center text-xs text-slate-400">No sample streams match the active filter combination.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayerMode(st) {
+      const p = st.player;
+      const pct = Math.round((p.positionSec / p.durationSec) * 100);
+      const disabledAttr = p.locked ? 'disabled' : '';
+      return `
+        <div class="space-y-4">
+          <div class="relative rounded-2xl overflow-hidden border border-white/[0.1] bg-gradient-to-br from-[#12121F] via-[#090910] to-[#1A0D14] p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs text-crimson-400 font-semibold">Media3 (ExoPlayer) Landscape HUD</div>
+                <div class="text-sm font-bold text-white">Orbital Horizon • ${escapeHtml(p.zoomMode)} Mode</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-action="player-zoom" ${disabledAttr} class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-xs font-medium text-slate-200 disabled:opacity-40">${escapeHtml(p.zoomMode)}</button>
+                <button type="button" data-action="player-upnext" ${disabledAttr} class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-xs font-medium text-slate-200 disabled:opacity-40">Up Next</button>
+                <button type="button" data-action="player-lock" class="px-3 py-1 rounded-lg text-xs font-semibold ${p.locked ? 'bg-amber-500 text-black' : 'bg-white/[0.1] text-white'}">
+                  ${p.locked ? 'Unlock Controls' : 'Screen Lock'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Simulated Video Viewport -->
+            <div class="rounded-xl bg-black/55 border border-white/[0.07] p-4 flex flex-col justify-between min-h-[120px] relative" style="filter: brightness(${0.45 + (p.brightness / 100) * 0.75});">
+              <div class="flex items-center justify-between text-xs text-slate-300 tabular-nums">
+                <span>Brightness: <strong class="text-white">${p.brightness}%</strong></span>
+                <span>Volume: <strong class="text-white">${p.volume}%</strong></span>
+              </div>
+              <div class="text-center my-3">
+                <span class="inline-block px-3 py-1 rounded-lg bg-black/75 text-xs text-amber-200 border border-white/[0.08]">
+                  Subtitle Sync: <strong class="tabular-nums">${escapeHtml(formatSyncOffset(p.subSyncSec))}</strong>
+                  ${p.sleepTimerMin ? ' • Sleep in ' + p.sleepTimerMin + 'm' : ''}
+                </span>
+              </div>
+              ${p.upNextVisible ? `
+                <div class="self-end px-3 py-1.5 rounded-xl bg-crimson-500/90 text-white text-xs font-semibold">
+                  Up Next: S01 E05 in 22s
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Timeline & Transport -->
+            <div class="space-y-2">
+              <div class="w-full h-1.5 rounded-full bg-white/[0.12] overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-crimson-500 to-amber-400" style="width:${pct}%"></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 tabular-nums">
+                <span>${formatTimecode(p.positionSec)} / ${formatTimecode(p.durationSec)}</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="player-skip" data-value="-10" ${disabledAttr} class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-white font-semibold disabled:opacity-40">-10s</button>
+                  <button type="button" data-action="player-skip" data-value="10" ${disabledAttr} class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-white font-semibold disabled:opacity-40">+10s</button>
+                  <button type="button" data-action="player-sync" data-value="-0.5" ${disabledAttr} class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-slate-200 disabled:opacity-40">Sub -0.5s</button>
+                  <button type="button" data-action="player-sync" data-value="0.5" ${disabledAttr} class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-slate-200 disabled:opacity-40">Sub +0.5s</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Gesture Sliders, Speed & Sleep Timer -->
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <label class="rounded-2xl bg-[#08080F] border border-white/[0.08] p-3 space-y-2 block">
+              <span class="flex justify-between text-slate-300"><span>Brightness (Left)</span><strong class="text-white tabular-nums">${p.brightness}%</strong></span>
+              <input type="range" min="0" max="100" value="${p.brightness}" data-slider="brightness" ${disabledAttr} class="hud-slider w-full">
+            </label>
+            <label class="rounded-2xl bg-[#08080F] border border-white/[0.08] p-3 space-y-2 block">
+              <span class="flex justify-between text-slate-300"><span>Volume (Right)</span><strong class="text-white tabular-nums">${p.volume}%</strong></span>
+              <input type="range" min="0" max="100" value="${p.volume}" data-slider="volume" ${disabledAttr} class="hud-slider w-full">
+            </label>
+            <div class="rounded-2xl bg-[#08080F] border border-white/[0.08] p-3 space-y-2">
+              <div class="text-slate-300">Playback Speed</div>
+              <div class="flex flex-wrap gap-1">
+                ${PLAYBACK_SPEEDS.map((spd) => `
+                  <button type="button" data-action="player-speed" data-value="${spd}" ${disabledAttr} class="px-2 py-0.5 rounded-md font-semibold tabular-nums disabled:opacity-40 ${p.speed === spd ? 'bg-crimson-500 text-white' : 'bg-white/[0.06] text-slate-300'}">${spd}x</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="rounded-2xl bg-[#08080F] border border-white/[0.08] p-3 space-y-2">
+              <div class="text-slate-300">Sleep Timer</div>
+              <div class="flex flex-wrap gap-1">
+                ${SLEEP_TIMERS.map((min) => `
+                  <button type="button" data-action="player-sleep" data-value="${min}" ${disabledAttr} class="px-2 py-0.5 rounded-md font-semibold tabular-nums disabled:opacity-40 ${p.sleepTimerMin === min ? 'bg-amber-500 text-black' : 'bg-white/[0.06] text-slate-300'}">${min === 0 ? 'Off' : min + 'm'}</button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function wireTiltCards() {
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (coarse || reduced) return;
+
+      document.querySelectorAll('.tilt-card').forEach((card) => {
+        card.addEventListener('pointermove', (e) => {
+          if (!appState.fx3dEnabled) return;
+          const rect = card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+          const t = computeTiltTransform(nx, ny, card.id === 'hero-3d-card' ? 8 : 4);
+          card.style.transform = t.cssTransform;
+          card.style.setProperty('--glare-x', t.glareX + '%');
+          card.style.setProperty('--glare-y', t.glareY + '%');
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.transform = '';
+        });
+      });
+    }
+
+    function set3DFx(enabled) {
+      appState.fx3dEnabled = Boolean(enabled);
+      if (cinema3D) cinema3D.setEnabled(appState.fx3dEnabled);
+      if (!appState.fx3dEnabled) {
+        document.querySelectorAll('.tilt-card').forEach((c) => { c.style.transform = ''; });
+      }
+      const btn = document.getElementById('toggle-3d-btn');
+      const dot = document.getElementById('toggle-3d-dot');
+      const lbl = document.getElementById('toggle-3d-label');
+      const mLbl = document.getElementById('mobile-3d-label');
+      if (btn) btn.setAttribute('aria-pressed', String(appState.fx3dEnabled));
+      if (dot) dot.className = 'w-2 h-2 rounded-full ' + (appState.fx3dEnabled ? 'bg-emerald-400' : 'bg-slate-500');
+      if (lbl) lbl.textContent = appState.fx3dEnabled ? 'On' : 'Off';
+      if (mLbl) mLbl.textContent = appState.fx3dEnabled ? 'On' : 'Off';
+    }
+
+    function openHostModal() {
+      const modal = document.getElementById('host-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const closeBtn = document.getElementById('close-host-modal-btn');
+      if (closeBtn) closeBtn.focus();
+    }
+
+    function closeHostModal() {
+      const modal = document.getElementById('host-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function syncReleases(manual = false) {
+      const result = await fetchLatestRelease();
+      appState.release = result.release;
+      appState.releases = result.releases;
+      appState.releaseSource = result.source;
+      applyReleaseToDOM();
+      if (manual) {
+        showToast(result.source === 'live' ? 'Synced latest release from GitHub' : 'Showing verified V1.0.0 release');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. Initialize 3D Cinema Stage
+      const canvas = document.getElementById('cinema-3d-canvas');
+      cinema3D = initCinema3D(canvas);
+      if (!cinema3D.active) {
+        set3DFx(false);
+      }
+      wireTiltCards();
+
+      // 2. Render initial grounded content & sync live GitHub releases
+      applyReleaseToDOM();
+      renderFeatures();
+      renderPreview();
+      syncReleases(false);
+      if (window.lucide) window.lucide.createIcons();
+
+      // 3. Mobile menu toggle
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      if (mobileBtn && mobileMenu) {
+        mobileBtn.addEventListener('click', () => {
+          const open = !mobileMenu.classList.contains('hidden');
+          mobileMenu.classList.toggle('hidden', open);
+          mobileBtn.setAttribute('aria-expanded', String(!open));
+        });
+        document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+          link.addEventListener('click', () => {
+            mobileMenu.classList.add('hidden');
+            mobileBtn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      // 4. 3D FX toggles
+      document.getElementById('toggle-3d-btn')?.addEventListener('click', () => {
+        set3DFx(!appState.fx3dEnabled);
+        showToast(appState.fx3dEnabled ? '3D WebGL stage enabled' : 'Performance mode enabled');
+      });
+      document.getElementById('mobile-toggle-3d-btn')?.addEventListener('click', () => {
+        set3DFx(!appState.fx3dEnabled);
+      });
+
+      // 5. Copy Direct APK Link & GitHub Pages URL
+      document.getElementById('copy-apk-link-btn')?.addEventListener('click', async () => {
+        const ok = await copyText(appState.release.downloadUrl);
+        showToast(ok ? 'Direct APK link copied' : 'Unable to copy automatically');
+      });
+      document.getElementById('copy-pages-url-btn')?.addEventListener('click', async () => {
+        const ok = await copyText('https://thakurlavish0.github.io/Cinevara/');
+        showToast(ok ? 'GitHub Pages URL copied' : 'Unable to copy automatically');
+      });
+
+      // 6. GitHub Pages Modal
+      document.getElementById('open-host-modal-btn')?.addEventListener('click', openHostModal);
+      document.getElementById('mobile-host-modal-btn')?.addEventListener('click', () => {
+        mobileMenu?.classList.add('hidden');
+        openHostModal();
+      });
+      document.getElementById('footer-host-modal-btn')?.addEventListener('click', openHostModal);
+      document.getElementById('close-host-modal-btn')?.addEventListener('click', closeHostModal);
+      document.getElementById('done-host-modal-btn')?.addEventListener('click', closeHostModal);
+      document.getElementById('host-modal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'host-modal') closeHostModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeHostModal();
+      });
+
+      // 7. Refresh GitHub Releases
+      document.getElementById('refresh-releases-btn')?.addEventListener('click', () => syncReleases(true));
+
+      // 8. Feature Category Filter Tabs
+      document.querySelectorAll('.feature-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.featureCategory = btn.dataset.featureCat || 'all';
+          document.querySelectorAll('.feature-cat-btn').forEach((b) => {
+            const active = b.dataset.featureCat === appState.featureCategory;
+            b.className = active
+              ? 'feature-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-crimson-500 text-white'
+              : 'feature-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold liquid-pill text-slate-300';
+          });
+          renderFeatures();
+        });
+      });
+
+      // 9. Preview Mode Switcher
+      document.querySelectorAll('.preview-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.preview.mode = btn.dataset.previewMode || 'tabs';
+          renderPreview();
+        });
+      });
+
+      // 10. Delegated Interactive Preview Events
+      const previewMount = document.getElementById('preview-mount');
+      previewMount?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        if (action === 'select-tab') {
+          appState.preview.activeTab = btn.dataset.tab;
+          renderPreview();
+        } else if (action === 'continue-resume') {
+          appState.preview.mode = 'player';
+          renderPreview();
+          showToast('Resumed playback in Media3 Player');
+        } else if (action === 'continue-pick') {
+          appState.preview.mode = 'sources';
+          renderPreview();
+        } else if (action === 'continue-remove') {
+          appState.preview.continueItems = appState.preview.continueItems.filter((i) => i.id !== btn.dataset.id);
+          renderPreview();
+          showToast('Removed from Continue Watching');
+        } else if (action === 'continue-restore') {
+          appState.preview.continueItems = [SAMPLE_CATALOG[0], SAMPLE_CATALOG[1]];
+          renderPreview();
+        } else if (action === 'catalog-sort') {
+          appState.preview.catalogSort = btn.dataset.value;
+          renderPreview();
+        } else if (action === 'toggle-pref') {
+          const k = btn.dataset.key;
+          appState.preview.prefs[k] = !appState.preview.prefs[k];
+          renderPreview();
+        } else if (action === 'clear-cache') {
+          appState.preview.prefs.cacheMb = 0;
+          renderPreview();
+          showToast('Stream cache cleared');
+        } else if (action === 'json-backup') {
+          showToast('Sample JSON backup ready (add-ons, Watchlist, History)');
+        } else if (action === 'sources-sort') {
+          appState.preview.sources.sortBy = btn.dataset.value;
+          renderPreview();
+        } else if (action === 'sources-filter') {
+          const k = btn.dataset.key;
+          appState.preview.sources[k] = !appState.preview.sources[k];
+          renderPreview();
+        } else if (action === 'play-in-hud') {
+          appState.preview.mode = 'player';
+          renderPreview();
+        } else if (action === 'toggle-dl') {
+          const id = btn.dataset.id;
+          appState.preview.sources.downloadingId = appState.preview.sources.downloadingId === id ? null : id;
+          renderPreview();
+          showToast(appState.preview.sources.downloadingId ? 'Offline download started (sample)' : 'Download canceled');
+        } else if (action === 'external-handoff') {
+          showToast('External player handoff (VLC / MX Player)');
+        } else if (action === 'player-lock') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'toggleLock' });
+          renderPreview();
+        } else if (action === 'player-zoom') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'toggleZoom' });
+          renderPreview();
+        } else if (action === 'player-upnext') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'toggleUpNext' });
+          renderPreview();
+        } else if (action === 'player-skip') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'skip', value: Number(btn.dataset.value) });
+          renderPreview();
+        } else if (action === 'player-sync') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'subSync', value: Number(btn.dataset.value) });
+          renderPreview();
+        } else if (action === 'player-speed') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'speed', value: Number(btn.dataset.value) });
+          renderPreview();
+        } else if (action === 'player-sleep') {
+          appState.preview = updatePlayerControl(appState.preview, { type: 'sleepTimer', value: Number(btn.dataset.value) });
+          renderPreview();
+        }
+      });
+
+      previewMount?.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'preview-search-input') {
+          appState.preview.searchQuery = e.target.value;
+          const pos = e.target.selectionStart;
+          renderPreview();
+          const nextInput = document.getElementById('preview-search-input');
+          if (nextInput) {
+            nextInput.focus();
+            nextInput.setSelectionRange(pos, pos);
+          }
+        } else if (e.target && e.target.dataset.slider) {
+          appState.preview = updatePlayerControl(appState.preview, {
+            type: e.target.dataset.slider,
+            value: Number(e.target.value)
+          });
+          renderPreview();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
